@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a1a2e">
+<title>ボイトレ - スケール練習</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, "Hiragino Sans", sans-serif;
+    background: linear-gradient(160deg, #1a1a2e 0%, #16213e 60%, #0f3460 100%);
+    color: #eaeaea;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding: 24px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  h1 { font-size: 20px; font-weight: 600; letter-spacing: 2px; opacity: 0.9; }
+
+  .key-panel { display: flex; align-items: center; gap: 20px; }
+  .key-display {
+    min-width: 150px;
+    text-align: center;
+    font-size: 64px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #ffd369;
+    text-shadow: 0 0 24px rgba(255, 211, 105, 0.35);
+  }
+  .key-display small { font-size: 22px; color: #aaa; font-weight: 400; }
+  .key-btn {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.25);
+    background: rgba(255,255,255,0.08);
+    color: #eaeaea;
+    font-size: 28px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s, background 0.2s;
+  }
+  .key-btn:active { transform: scale(0.92); background: rgba(255,255,255,0.2); }
+
+  .solfege {
+    display: flex;
+    gap: 6px;
+    font-size: 18px;
+    font-weight: 600;
+    min-height: 40px;
+    align-items: center;
+  }
+  .solfege span {
+    width: 36px; height: 36px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.06);
+    color: #888;
+    transition: all 0.15s;
+  }
+  .solfege span.chord-mark {
+    width: auto; padding: 0 10px;
+    font-size: 14px;
+  }
+  .solfege span.active {
+    background: #ffd369;
+    color: #1a1a2e;
+    transform: scale(1.2);
+    box-shadow: 0 0 16px rgba(255, 211, 105, 0.5);
+  }
+
+  .play-btn {
+    width: 120px; height: 120px;
+    border-radius: 50%;
+    border: none;
+    background: radial-gradient(circle at 35% 30%, #ff8f6b, #e94560);
+    color: #fff;
+    font-size: 20px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 8px 32px rgba(233, 69, 96, 0.45);
+    transition: transform 0.1s;
+  }
+  .play-btn:active { transform: scale(0.94); }
+  .play-btn.playing {
+    background: radial-gradient(circle at 35% 30%, #6b7fff, #4553e9);
+    box-shadow: 0 8px 32px rgba(69, 83, 233, 0.45);
+  }
+
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    max-width: 320px;
+  }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; }
+  .row label { color: #bbb; }
+  input[type="range"] { flex: 1; accent-color: #ffd369; height: 32px; }
+  .bpm-val { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; color: #ffd369; font-weight: 600; }
+
+  .toggle {
+    position: relative;
+    width: 52px; height: 32px;
+    appearance: none; -webkit-appearance: none;
+    background: rgba(255,255,255,0.15);
+    border-radius: 16px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .toggle:checked { background: #ffd369; }
+  .toggle::after {
+    content: "";
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    background: #fff;
+    transition: left 0.2s;
+  }
+  .toggle:checked::after { left: 23px; }
+
+  .hint { font-size: 12px; color: #777; text-align: center; line-height: 1.6; }
+</style>
+</head>
+<body>
+  <h1>🎹 ボイトレ スケール練習</h1>
+
+  <div class="key-panel">
+    <button class="key-btn" id="keyDown">♭</button>
+    <div class="key-display"><span id="keyName">C</span><small id="keyOct">4</small></div>
+    <button class="key-btn" id="keyUp">♯</button>
+  </div>
+
+  <div class="solfege" id="solfege">
+    <span class="chord-mark">コード</span>
+    <span>ド</span><span>レ</span><span>ミ</span><span>ファ</span><span>ソ</span><span>ファ</span><span>ミ</span><span>レ</span><span>ド</span>
+  </div>
+
+  <button class="play-btn" id="playBtn">スタート</button>
+
+  <div class="controls">
+    <div class="row">
+      <label>テンポ</label>
+      <input type="range" id="bpm" min="60" max="160" value="100" step="5">
+      <span class="bpm-val" id="bpmVal">100</span>
+    </div>
+    <div class="row">
+      <label>終わったら半音上げてリピート</label>
+      <input type="checkbox" class="toggle" id="autoUp">
+    </div>
+  </div>
+
+  <p class="hint">コード（ドミソ）が鳴ったあとに<br>ドレミファソファミレド♪ に合わせて発声してね</p>
+
+<script>
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const SCALE = [0, 2, 4, 5, 7, 5, 4, 2, 0]; // ドレミファソファミレド
+const BASE_MIDI = 60; // C4
+const MIN_OFFSET = -12, MAX_OFFSET = 12;
+
+let ctx = null;
+let master = null;
+let offset = 0;
+let playing = false;
+let timers = [];
+let activeNodes = [];
+
+const $ = id => document.getElementById(id);
+const playBtn = $('playBtn');
+const solfegeSpans = document.querySelectorAll('#solfege span');
+
+function ensureCtx() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain();
+    master.gain.value = 0.9;
+    master.connect(ctx.destination);
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+}
+
+function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+// シンプルなピアノ風トーン（倍音合成 + 減衰エンベロープ）
+function pianoNote(midi, when, dur, vol = 1) {
+  const f = midiToFreq(midi);
+  const g = ctx.createGain();
+  const env = g.gain;
+  env.setValueAtTime(0.0001, when);
+  env.exponentialRampToValueAtTime(vol * 0.5, when + 0.015);
+  env.exponentialRampToValueAtTime(vol * 0.18, when + dur * 0.4);
+  env.exponentialRampToValueAtTime(0.0001, when + dur);
+  g.connect(master);
+
+  const partials = [[1, 1], [2, 0.45], [3, 0.22], [4, 0.1], [5, 0.05]];
+  for (const [n, a] of partials) {
+    if (f * n > 8000) continue;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = f * n;
+    const og = ctx.createGain();
+    og.gain.value = a;
+    o.connect(og);
+    og.connect(g);
+    o.start(when);
+    o.stop(when + dur + 0.1);
+    activeNodes.push(o);
+  }
+}
+
+function keyLabel() {
+  const midi = BASE_MIDI + offset;
+  const name = NOTE_NAMES[((midi % 12) + 12) % 12];
+  const oct = Math.floor(midi / 12) - 1;
+  return { name, oct };
+}
+
+function updateKeyDisplay() {
+  const { name, oct } = keyLabel();
+  $('keyName').textContent = name;
+  $('keyOct').textContent = oct;
+}
+
+function highlight(idx) {
+  solfegeSpans.forEach((s, i) => s.classList.toggle('active', i === idx));
+}
+
+function clearTimers() {
+  timers.forEach(t => clearTimeout(t));
+  timers = [];
+}
+
+function stopAll() {
+  playing = false;
+  clearTimers();
+  for (const n of activeNodes) { try { n.stop(); } catch (e) {} }
+  activeNodes = [];
+  highlight(-1);
+  playBtn.textContent = 'スタート';
+  playBtn.classList.remove('playing');
+}
+
+function playSequence() {
+  const root = BASE_MIDI + offset;
+  const bpm = +$('bpm').value;
+  const beat = 60 / bpm;
+  const chordDur = 1.6;
+  const gap = 0.25;
+  const t0 = ctx.currentTime + 0.1;
+
+  // コード（ルート低音 + メジャートライアド）
+  pianoNote(root - 12, t0, chordDur, 0.7);
+  pianoNote(root, t0, chordDur, 0.8);
+  pianoNote(root + 4, t0, chordDur, 0.7);
+  pianoNote(root + 7, t0, chordDur, 0.7);
+  timers.push(setTimeout(() => highlight(0), (t0 - ctx.currentTime) * 1000));
+
+  // スケール ドレミファソファミレド
+  const scaleStart = t0 + chordDur + gap;
+  SCALE.forEach((semi, i) => {
+    const when = scaleStart + i * beat;
+    const dur = (i === SCALE.length - 1) ? beat * 1.8 : beat * 0.95;
+    pianoNote(root + semi, when, dur, 0.85);
+    timers.push(setTimeout(() => highlight(i + 1), (when - ctx.currentTime) * 1000));
+  });
+
+  const endTime = scaleStart + (SCALE.length - 1) * beat + beat * 1.9;
+  timers.push(setTimeout(() => {
+    if (!playing) return;
+    if ($('autoUp').checked && offset < MAX_OFFSET) {
+      offset++;
+      updateKeyDisplay();
+      playSequence();
+    } else {
+      stopAll();
+    }
+  }, (endTime - ctx.currentTime) * 1000 + 150));
+}
+
+playBtn.addEventListener('click', () => {
+  ensureCtx();
+  if (playing) {
+    stopAll();
+  } else {
+    playing = true;
+    playBtn.textContent = 'ストップ';
+    playBtn.classList.add('playing');
+    playSequence();
+  }
+});
+
+$('keyUp').addEventListener('click', () => {
+  if (offset < MAX_OFFSET) { offset++; updateKeyDisplay(); previewRoot(); }
+});
+$('keyDown').addEventListener('click', () => {
+  if (offset > MIN_OFFSET) { offset--; updateKeyDisplay(); previewRoot(); }
+});
+
+// キー変更時にルート音を軽く鳴らして確認できるように
+function previewRoot() {
+  if (playing) return;
+  ensureCtx();
+  pianoNote(BASE_MIDI + offset, ctx.currentTime + 0.02, 0.6, 0.6);
+}
+
+$('bpm').addEventListener('input', () => { $('bpmVal').textContent = $('bpm').value; });
+
+updateKeyDisplay();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
